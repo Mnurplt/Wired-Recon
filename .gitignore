@@ -48,3 +48,7 @@ reports/
 !wordlists/*.json
 *.html
 *.log
+
+# Test caches
+.pytest_cache/
+.ruff_cache/

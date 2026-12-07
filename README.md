@@ -4,7 +4,18 @@
 
 [![Tests](https://github.com/Mnurplt/Wired-Recon/actions/workflows/tests.yml/badge.svg)](https://github.com/Mnurplt/Wired-Recon/actions/workflows/tests.yml)
 
-Wired Recon is a Python command-line tool for authorized network reconnaissance. It runs asynchronous TCP port checks and selected web/DNS modules. Scans make network requests; use them only on systems you own or are explicitly authorized to assess.
+Wired Recon is a Python command-line tool for authorized network reconnaissance, developed alongside hands-on security labs and vulnerability research as part of a software & security engineering internship. It runs asynchronous TCP port checks and selected web/DNS modules. Scans make network requests; use them only on systems you own or are explicitly authorized to assess.
+
+## Internship Portfolio Overview
+
+This repository organizes all internship work into clear, verifiable categories:
+
+| Category | Location | Contents |
+|---|---|---|
+| **Engineering Project** | [`recon.py`](recon.py), [`core/`](core/), [`modules/`](modules/), [`tests/`](tests/) | Async reconnaissance CLI (`wired-recon`), offline report renderers, Docker & CI |
+| **Architecture & Roadmap** | [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), [`docs/architecture.md`](docs/architecture.md), [`docs/code-structure/`](docs/code-structure/) | System architecture, tech stack, success criteria, module walkthroughs |
+| **Security Labs** | [`labs/`](labs/README.md) | Hands-on PortSwigger Web Security Academy write-ups (Blind SQLi, DOM XSS) |
+| **Vulnerability Research** | [`research/`](research/README.md) | XSS technical deep dive and security/performance audit benchmarks |
 
 ## Features
 
@@ -147,9 +158,13 @@ They cover port-specification parsing, CLI help/version/manual behavior, target 
 ## Repository layout
 
 ```text
-core/       Configuration, logging, help text, and report renderers
-modules/    Port, subdomain, directory, and virtual-host scan modules
-wordlists/  Built-in directory, subdomain, and virtual-host candidates (common_dirs.txt, common_subdomains.txt, common_vhosts.txt)
-tests/      Offline parser, CLI, scan module, and report tests
-recon.py    CLI entry point and scan orchestration
+core/                 Configuration, logging, help text, and offline report renderers
+modules/              Port, subdomain, directory, and virtual-host scan modules
+wordlists/            Built-in directory, subdomain, and virtual-host candidates
+tests/                Offline parser, CLI, scan module, and report tests
+docs/                 System architecture guide (architecture.md) and code walkthroughs
+labs/                 Hands-on PortSwigger security lab write-ups
+research/             Vulnerability research notes and security/performance audit
+recon.py              CLI entry point and scan orchestration
+IMPLEMENTATION_PLAN.md Project roadmap, tech stack, and success criteria
 ```
