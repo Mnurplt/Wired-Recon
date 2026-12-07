@@ -1,4 +1,4 @@
-"""Core package for All-In-One Recon."""
+"""Core package for Wired Recon."""
 from .config import ReconConfig
 from .logger import (
     console,

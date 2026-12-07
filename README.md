@@ -14,8 +14,8 @@ This repository organizes all internship work into clear, verifiable categories:
 |---|---|---|
 | **Engineering Project** | [`recon.py`](recon.py), [`core/`](core/), [`modules/`](modules/), [`tests/`](tests/) | Async reconnaissance CLI (`wired-recon`), offline report renderers, Docker & CI |
 | **Architecture & Roadmap** | [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), [`docs/architecture.md`](docs/architecture.md), [`docs/code-structure/`](docs/code-structure/) | System architecture, tech stack, success criteria, module walkthroughs |
-| **Security Labs** | [`labs/`](labs/README.md) | Hands-on PortSwigger Web Security Academy write-ups (Blind SQLi, DOM XSS) |
-| **Vulnerability Research** | [`research/`](research/README.md) | XSS technical deep dive and security/performance audit benchmarks |
+| **Security Labs** | [`labs/`](labs/README.md) | Hands-on PortSwigger (Blind SQLi, DOM XSS) & Hackviser exercise write-ups |
+| **Vulnerability Research** | [`research/`](research/README.md) | In-depth XSS context and payload analysis notes |
 
 ## Features
 
@@ -163,8 +163,8 @@ modules/              Port, subdomain, directory, and virtual-host scan modules
 wordlists/            Built-in directory, subdomain, and virtual-host candidates
 tests/                Offline parser, CLI, scan module, and report tests
 docs/                 System architecture guide (architecture.md) and code walkthroughs
-labs/                 Hands-on PortSwigger security lab write-ups
-research/             Vulnerability research notes and security/performance audit
+labs/                 Hands-on PortSwigger & Hackviser security lab write-ups
+research/             Vulnerability research notes
 recon.py              CLI entry point and scan orchestration
 IMPLEMENTATION_PLAN.md Project roadmap, tech stack, and success criteria
 ```

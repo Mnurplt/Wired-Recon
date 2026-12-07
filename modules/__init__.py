@@ -1,4 +1,4 @@
-"""Modules package for All-In-One Recon."""
+"""Modules package for Wired Recon."""
 from .dir_scanner import run_dir_scan, DirectoryResult
 from .port_scanner import run_port_scan, PortScanResult
 from .subdomain_scanner import run_subdomain_scan, SubdomainResult

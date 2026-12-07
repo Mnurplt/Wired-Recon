@@ -18,7 +18,7 @@ tags: [python, siber-guvenlik, recon, ders-notu, temel]
 Bizim araç bir projedir:
 
 ```
-All-in-one-Recon/
+Wired-Recon/
 ├── recon.py              ← Programı BAŞLATAN dosya (giriş noktası)
 ├── core/                 ← Ortak kullanılan parçalar
 │   ├── __init__.py
@@ -136,7 +136,7 @@ pip install -r requirements.txt    # başkası bu dosyadan hepsini kurar
 ## 5. Projeyi çalıştırmak
 
 ```bash
-cd All-in-one-Recon
+cd Wired-Recon
 python recon.py -t example.com -p
 ```
 **Proje kök klasöründen çalıştırmalısın.** Çünkü `from core.config import ...` Python'a "bulunduğum klasörde `core` ara" der. Başka klasörden çalıştırırsan `ModuleNotFoundError: No module named 'core'` hatası alırsın.

@@ -96,7 +96,7 @@ Piyasada birbirinden kopuk çalışan araçların (Nmap, Gobuster, Subfinder, Fe
 * ✅ Modüllerin tek bir komutla (`wired-recon -t target.com --all`) birbirine veri aktarması ve açık web portlarının otomatik çıkarımı.
 * ✅ JSON, HTML ve Markdown formatlarında çevrimdışı raporlama (`core/report.py`).
 * ✅ Çevrimdışı birim testleri (`tests/`), `ruff` lint yapılandırması ve GitHub Actions CI akışı (`.github/workflows/tests.yml`).
-* ✅ Sistem mimarisi dokümantasyonu ([`docs/architecture.md`](docs/architecture.md)), kod inceleme notları ([`docs/code-structure/`](docs/code-structure/)), pratik lab çözümleri ([`labs/`](labs/README.md)) ve güvenlik araştırmaları ([`research/`](research/README.md)).
+* ✅ Sistem mimarisi dokümantasyonu ([`docs/architecture.md`](docs/architecture.md)), kod inceleme notları ([`docs/code-structure/`](docs/code-structure/)), pratik lab çözümleri ([`labs/`](labs/README.md): PortSwigger & Hackviser) ve güvenlik araştırmaları ([`research/`](research/README.md)).
 
 ---
 

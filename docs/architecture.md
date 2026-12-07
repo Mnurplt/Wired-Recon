@@ -90,8 +90,8 @@ Wired-Recon/
 ├── docs/                             # Architecture and code-walkthrough notes
 │   ├── architecture.md               # This document
 │   └── code-structure/               # Annotated module walkthroughs
-├── labs/                             # Hands-on security lab write-ups (PortSwigger)
-└── research/                         # Vulnerability research notes and audit reports
+├── labs/                             # Hands-on security lab write-ups (PortSwigger & Hackviser)
+└── research/                         # Vulnerability research notes
 ```
 
 ---
