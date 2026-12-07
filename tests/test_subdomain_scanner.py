@@ -135,15 +135,16 @@ def test_resolve_single_subdomain_returns_a_and_cname():
         }
     )
 
-    result = asyncio.run(
-        resolve_single_subdomain(
+    async def run():
+        return await resolve_single_subdomain(
             subdomain="api.example.com",
             resolver=resolver,
             semaphore=asyncio.Semaphore(5),
             wildcard_ips=set(),
             source="DNS Brute-force",
         )
-    )
+
+    result = asyncio.run(run())
 
     assert result is not None
     assert result.subdomain == "api.example.com"
@@ -162,27 +163,29 @@ def test_resolve_single_subdomain_wildcard_filtering():
     )
 
     # Brute-force candidate resolving exclusively to wildcard IP must be dropped
-    brute_result = asyncio.run(
-        resolve_single_subdomain(
+    async def run_brute():
+        return await resolve_single_subdomain(
             subdomain="guess.example.com",
             resolver=resolver,
             semaphore=asyncio.Semaphore(5),
             wildcard_ips=wildcard_ips,
             source="DNS Brute-force",
         )
-    )
+
+    brute_result = asyncio.run(run_brute())
     assert brute_result is None
 
     # crt.sh candidate resolving to wildcard IP must be kept with annotation
-    osint_result = asyncio.run(
-        resolve_single_subdomain(
+    async def run_osint():
+        return await resolve_single_subdomain(
             subdomain="cert.example.com",
             resolver=resolver,
             semaphore=asyncio.Semaphore(5),
             wildcard_ips=wildcard_ips,
             source="crt.sh (OSINT)",
         )
-    )
+
+    osint_result = asyncio.run(run_osint())
     assert osint_result is not None
     assert osint_result.subdomain == "cert.example.com"
     assert osint_result.ips == ["203.0.113.55"]
