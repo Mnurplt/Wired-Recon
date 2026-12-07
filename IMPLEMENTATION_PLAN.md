@@ -22,6 +22,22 @@ Piyasada birbirinden kopuk çalışan araçların (Nmap, Gobuster, Subfinder, Fe
 
 ---
 
+**Proje Mimarisi:** Detaylı sistem diyagramı, modül sınırları ve veri akışı için [`docs/architecture.md`](docs/architecture.md) dosyasına bakın.
+
+---
+
+## 🧱 Teknoloji Yığını & Başarı Kriterleri
+
+* **Teknoloji Yığını:** Python >= 3.9 (`asyncio`, `dataclasses`, `ipaddress`, `pathlib`), `aiohttp >= 3.9.0`, `dnspython >= 2.6.0`, `rich >= 13.7.0`, Docker (`python:3.13-slim`), `pytest`, `ruff`, GitHub Actions CI.
+* **Başarı Kriterleri (Ölçülebilir Hedefler):**
+  * Harici binary bağımlılığı olmadan Windows, macOS, Linux (`pipx install git+...`) ve Docker üzerinde çalışma.
+  * `asyncio.Semaphore` ile eşzamanlı soket sayısının güvenli sınırda tutulması (`default: 100`, `max: 1000`).
+  * L4 (TCP + HTTP/TLS Banner), L7 DNS (Wildcard + `crt.sh`), L7 Directory (Soft-404) ve L7 VHost (Baseline filtreleme) modüllerinin JSON, HTML ve Markdown raporlarına çevrimdışı aktarımı.
+  * Tüm çevrimdışı birim testlerinin (`pytest`) ve `ruff check .` lint kontrollerinin Python `3.9`–`3.13` matrisinde hatasız geçmesi.
+  * Staj boyunca tamamlanan lab ve araştırma çalışmalarının [`labs/`](labs/README.md) ve [`research/`](research/README.md) altında düzenli biçimde belgelenmesi.
+
+---
+
 ## 🧭 Fazlar ve Güncel Durum Tablosu
 
 | Faz | Modül / Konu | Katman | Durum |
@@ -31,7 +47,7 @@ Piyasada birbirinden kopuk çalışan araçların (Nmap, Gobuster, Subfinder, Fe
 | **Faz 3** | **L7 Subdomain Discovery (DNS Brute-Force + `crt.sh` + Wildcard)** | L7 DNS / OSINT | ✅ **Tamamlandı** |
 | **Faz 4** | **L7 Web Directory & File Fuzzer (`dir_scanner.py` + Soft-404)** | L7 HTTP | ✅ **Tamamlandı** |
 | **Faz 5** | **L7 Virtual Host (VHost) Enumerator (`vhost_scanner.py`)** | L7 Reverse Proxy | ✅ **Tamamlandı** |
-| **Faz 6** | **Pipeline Entegrasyonu, Birleşik Raporlama & Staj Savunması** | Integration | 🔄 **Devam Ediyor** (Pipeline & Raporlama Tamamlandı) |
+| **Faz 6** | **Pipeline, Raporlama (`core/report.py`), CI, Mimari & Staj Belgeleri** | Integration | ✅ **Tamamlandı** |
 
 ---
 
@@ -75,13 +91,12 @@ Piyasada birbirinden kopuk çalışan araçların (Nmap, Gobuster, Subfinder, Fe
 
 ---
 
-## 📋 Güncel / Sıradaki Adımlar
+## 📋 Faz 6: Entegrasyon, Raporlama, CI & Staj Dokümantasyonu
 
-### 🔄 Faz 6: Büyük Entegrasyon, Raporlama & Staj Savunması (Devam Ediyor)
 * ✅ Modüllerin tek bir komutla (`wired-recon -t target.com --all`) birbirine veri aktarması ve açık web portlarının otomatik çıkarımı.
-* ✅ JSON, HTML ve Markdown formatlarında birleşik son kullanıcı raporlama (`core/reporting.py`).
-* ✅ Çevrimdışı birim testleri (`tests/`), `ruff` lint yapılandırması ve GitHub Actions CI akışı.
-* 📋 Staj koordinatörüne ve jüriye sunulmak üzere **Teknik Mimari ve Protokol Analiz Dokümantasyonu**.
+* ✅ JSON, HTML ve Markdown formatlarında çevrimdışı raporlama (`core/report.py`).
+* ✅ Çevrimdışı birim testleri (`tests/`), `ruff` lint yapılandırması ve GitHub Actions CI akışı (`.github/workflows/tests.yml`).
+* ✅ Sistem mimarisi dokümantasyonu ([`docs/architecture.md`](docs/architecture.md)), kod inceleme notları ([`docs/code-structure/`](docs/code-structure/)), pratik lab çözümleri ([`labs/`](labs/README.md)) ve güvenlik araştırmaları ([`research/`](research/README.md)).
 
 ---
 
