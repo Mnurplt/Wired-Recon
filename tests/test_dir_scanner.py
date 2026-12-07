@@ -1,7 +1,7 @@
 import asyncio
 from io import StringIO
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 import aiohttp
 import pytest
@@ -39,7 +39,7 @@ class FakeSession:
     def __init__(
         self,
         responses: Dict[str, Tuple[int, str]],
-        raise_for: Dict[str, Exception] | None = None,
+        raise_for: Optional[Dict[str, Exception]] = None,
     ):
         self._responses = responses
         self._raise_for = raise_for or {}
@@ -283,7 +283,7 @@ def test_fetch_soft404_baseline_detects_soft404_and_ignores_404_or_errors():
     spa_html = "<html><head><title>SPA</title></head><body><div id='app'>Loading</div></body></html>"
 
     class DynamicSession(FakeSession):
-        def __init__(self, default_response: Tuple[int, str], exc: Exception | None = None):
+        def __init__(self, default_response: Tuple[int, str], exc: Optional[Exception] = None):
             super().__init__(responses={})
             self._default_response = default_response
             self._exc = exc
