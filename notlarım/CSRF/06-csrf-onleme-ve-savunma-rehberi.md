@@ -69,3 +69,15 @@ Güçlü CSRF token doğrulamasına ek olarak, üretilen her çerez için `SameS
 
 - Kullanıcıların yüklediği dosyalar gibi güvensiz içerikler mümkünse hassas işlev ve verilerin bulunduğu siteden **ayrı bir site (farklı eTLD+1)** üzerinde izole edilmelidir.
 - Güvenlik testlerinde aynı siteye ait tüm kardeş alan adları (*sibling domains*) ve saldırı yüzeyleri eksiksiz denetlenmelidir.
+
+---
+
+## 4. Pentest Sırasında CSRF Tespit Pratikleri
+
+> [!NOTE]
+> **Değerlendirme Kontrol Listesi (*Key Practices for Testing CSRF*):** CSRF zafiyetlerinin nasıl sömürüldüğünü öğrendikten sonra, bir güvenlik testi sırasında olası CSRF zayıflıklarını hızlıca tespit etmek için şu 5 pratik izlenmelidir:
+> 1. **Durum değiştiren (*state-changing*) isteklere odaklan:** Parola değişikliği, e-posta güncelleme, hesap ayarları veya finansal işlemler gibi veri/durum değiştiren uç noktalara öncelik ver.
+> 2. **İstekleri CSRF token açısından incele:** Hassas işlemlerde CSRF token bulunup bulunmadığını, varsa statik veya tahmin edilebilir olup olmadığını kontrol et.
+> 3. **HTTP metodlarını analiz et:** Hassas işlemler normalde `POST` kullanmalıdır; kritik işlemler `GET` üzerinden yapılıyorsa `<img>` etiketi veya basit bağlantılarla sömürülmesi çok daha kolaydır.
+> 4. **İstekleri uygulama dışından test et:** İsteği kopyalayıp harici bir HTML sayfası üzerinden tekrar üret; ek bir doğrulama olmadan işlem başarılı oluyorsa uç nokta muhtemelen CSRF'e açıktır.
+> 5. **Çerez davranışını gözlemle:** Kimlik doğrulamanın yalnızca oturum çerezlerine dayanıp dayanmadığını kontrol et; uygulama istek kaynağını (*origin*) doğrulamadan oturum çerezi taşıyan istekleri otomatik kabul ediyorsa CSRF mümkün hâle gelir.
