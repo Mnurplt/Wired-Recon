@@ -54,6 +54,10 @@ class ReconConfig:
     status_codes_to_show: List[int] = field(default_factory=lambda: [
         200, 204, 301, 302, 307, 308, 401, 403, 405, 500
     ])
+    follow_redirects: bool = False
+    recursive: bool = False
+    max_depth: int = 2
+    extract_links: bool = False
 
     # VHost scan settings
     vhost_wordlist: Path = WORDLISTS_DIR / "common_vhosts.txt"

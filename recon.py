@@ -328,6 +328,30 @@ def build_cli_parser() -> argparse.ArgumentParser:
         help="Retry attempts for transient HTTP errors (default: 1)",
     )
 
+    # Directory Scan Options
+    dir_group = parser.add_argument_group("Directory Scan Options")
+    dir_group.add_argument(
+        "--follow-redirects",
+        action="store_true",
+        help="Follow HTTP redirects during directory scanning instead of reporting 3xx responses directly",
+    )
+    dir_group.add_argument(
+        "--recursive",
+        action="store_true",
+        help="Recursively scan discovered directories up to --depth levels",
+    )
+    dir_group.add_argument(
+        "--depth",
+        type=int,
+        default=2,
+        help="Maximum recursion depth when --recursive is enabled (default: 2)",
+    )
+    dir_group.add_argument(
+        "--extract-links",
+        action="store_true",
+        help="Passively extract and probe paths from robots.txt, sitemap.xml, and HTML responses",
+    )
+
     # Wordlists
     wl_group = parser.add_argument_group("Wordlists")
     wl_group.add_argument(
@@ -384,6 +408,8 @@ async def main_async() -> None:
         parser.error("--delay must be greater than or equal to 0")
     if args.retries < 0:
         parser.error("--retries must be greater than or equal to 0")
+    if args.depth < 1:
+        parser.error("--depth must be at least 1")
     if args.format and not args.output:
         log_warn("--format was specified without --output/-o; no report file will be written.")
 
@@ -416,6 +442,10 @@ async def main_async() -> None:
         insecure=args.insecure,
         request_delay=args.delay,
         max_retries=args.retries,
+        follow_redirects=args.follow_redirects,
+        recursive=args.recursive,
+        max_depth=args.depth,
+        extract_links=args.extract_links,
     )
 
     # Determine which modes to run
