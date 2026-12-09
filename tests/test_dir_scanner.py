@@ -14,6 +14,9 @@ from core.config import ReconConfig
 from modules.dir_scanner import (
     DirectoryResult,
     build_dir_candidates,
+    extract_paths_from_html,
+    extract_paths_from_robots,
+    extract_paths_from_sitemap,
     fetch_soft404_baseline,
     probe_directory,
     run_dir_scan,
@@ -21,9 +24,19 @@ from modules.dir_scanner import (
 
 
 class FakeResponse:
-    def __init__(self, status: int, body: str):
+    def __init__(
+        self,
+        status: int,
+        body: str,
+        headers: Optional[Dict[str, str]] = None,
+        url: str = "",
+        history: Optional[list] = None,
+    ):
         self.status = status
         self._body = body
+        self.headers = headers or {}
+        self.url = url
+        self.history = history or []
 
     async def text(self, errors: str = "ignore") -> str:
         return self._body
@@ -569,3 +582,189 @@ def test_probe_directory_invokes_request_delay_sleep(monkeypatch):
     )
     assert result_no_delay is not None
     assert sleep_calls == []
+
+
+def test_probe_directory_captures_redirect_location_without_following():
+    class RedirectSession:
+        def __init__(self):
+            self.calls = []
+
+        def get(self, url: str, **kwargs):
+            self.calls.append((url, kwargs.get("allow_redirects")))
+            return FakeResponse(
+                301,
+                "Moved Permanently",
+                headers={"Location": "http://startours.hv/staradmin/"},
+            )
+
+    session = RedirectSession()
+    result = asyncio.run(
+        probe_directory(
+            session=session,
+            base_url="http://startours.hv",
+            candidate="staradmin",
+            timeout=2.0,
+            user_agent="TestAgent/1.0",
+            extensions=[],
+            follow_redirects=False,
+        )
+    )
+
+    assert session.calls == [("http://startours.hv/staradmin", False)]
+    assert result is not None
+    assert result.path == "/staradmin"
+    assert result.status_code == 301
+    assert result.redirect_url == "http://startours.hv/staradmin/"
+
+
+def test_extract_paths_from_robots_sitemap_and_html():
+    robots = """
+    User-agent: *
+    Disallow: /super-sitepanel/ # internal panel
+    Disallow: /private/*?debug=1
+    Allow: /public/docs
+    Disallow: /
+    """
+    assert extract_paths_from_robots(robots) == ["super-sitepanel", "private", "public/docs"]
+
+    sitemap = """
+    <urlset>
+      <url><loc>http://startours.hv/welcome.html</loc></url>
+      <url><loc>http://startours.hv/staradmin/index.html</loc></url>
+      <url><loc>https://other-domain.test/ignore-me</loc></url>
+    </urlset>
+    """
+    assert extract_paths_from_sitemap(sitemap, "startours.hv") == [
+        "welcome.html",
+        "staradmin/index.html",
+    ]
+
+    page_html = """
+    <html><body>
+      <a href="/hidden-panel">Panel</a>
+      <script src="assets/app.js"></script>
+      <form action="http://startours.hv/api/v1/login"></form>
+      <a href="https://external.example/out">External</a>
+      <a href="mailto:test@example.com">Mail</a>
+      <a href="#section">Anchor</a>
+    </body></html>
+    """
+    assert extract_paths_from_html(page_html, "http://startours.hv") == [
+        "hidden-panel",
+        "assets/app.js",
+        "api/v1/login",
+    ]
+
+
+def test_run_dir_scan_recursive_discovers_nested_files_and_respects_depth(
+    monkeypatch, tmp_path: Path
+):
+    wordlist = tmp_path / "dirs.txt"
+    wordlist.write_text("staradmin\nindex.html\ndeep\nsecret.txt\n", encoding="utf-8")
+
+    class RecursiveFakeSession:
+        def __init__(self):
+            self.requested_urls = []
+
+        def get(self, url: str, **_kwargs):
+            self.requested_urls.append(url)
+            mapping = {
+                "http://startours.hv/staradmin": FakeResponse(
+                    301,
+                    "Moved",
+                    headers={"Location": "http://startours.hv/staradmin/"},
+                ),
+                "http://startours.hv/staradmin/index.html": FakeResponse(
+                    200,
+                    "<html><title>Star Admin</title><body>Panel</body></html>",
+                ),
+                "http://startours.hv/staradmin/deep": FakeResponse(
+                    301,
+                    "Moved",
+                    headers={"Location": "http://startours.hv/staradmin/deep/"},
+                ),
+                "http://startours.hv/staradmin/deep/secret.txt": FakeResponse(
+                    200,
+                    "top-secret",
+                ),
+            }
+            return mapping.get(url, FakeResponse(404, "Not Found"))
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    fake_session = RecursiveFakeSession()
+    config = ReconConfig(
+        target="startours.hv",
+        dir_wordlist=wordlist,
+        extensions=[""],
+        status_codes_to_show=[200, 301],
+        concurrency_limit=5,
+        recursive=True,
+        max_depth=1,
+    )
+
+    test_console = Console(file=StringIO(), force_terminal=False, width=120)
+    monkeypatch.setattr(logger_module, "console", test_console)
+    monkeypatch.setattr(dir_scanner, "console", test_console)
+    monkeypatch.setattr(aiohttp, "TCPConnector", lambda **kwargs: object())
+    monkeypatch.setattr(aiohttp, "ClientSession", lambda **kwargs: fake_session)
+
+    results = asyncio.run(run_dir_scan(config))
+    discovered_paths = {r.path for r in results}
+
+    assert "/staradmin" in discovered_paths
+    assert "/staradmin/index.html" in discovered_paths
+    assert "/staradmin/deep" in discovered_paths
+    # depth=1 must stop before recursing into /staradmin/deep/
+    assert "/staradmin/deep/secret.txt" not in discovered_paths
+
+
+def test_run_dir_scan_extract_links_probes_robots_sitemap_and_html_refs(
+    monkeypatch, tmp_path: Path
+):
+    wordlist = tmp_path / "dirs.txt"
+    wordlist.write_text("index.php\n", encoding="utf-8")
+
+    fake_session = FakeSession(
+        {
+            "http://startours.hv/robots.txt": (200, "User-agent: *\nDisallow: /super-sitepanel\n"),
+            "http://startours.hv/sitemap.xml": (
+                200,
+                "<urlset><url><loc>http://startours.hv/welcome.html</loc></url></urlset>",
+            ),
+            "http://startours.hv/index.php": (
+                200,
+                "<html><title>Hello!</title><body><a href='/hidden-ui'>Go</a></body></html>",
+            ),
+            "http://startours.hv/super-sitepanel": (403, "Forbidden"),
+            "http://startours.hv/welcome.html": (200, "Welcome!"),
+            "http://startours.hv/hidden-ui": (200, "<html><title>Hidden</title><body>OK</body></html>"),
+        }
+    )
+
+    config = ReconConfig(
+        target="startours.hv",
+        dir_wordlist=wordlist,
+        extensions=[""],
+        status_codes_to_show=[200, 403],
+        concurrency_limit=5,
+        extract_links=True,
+    )
+
+    test_console = Console(file=StringIO(), force_terminal=False, width=120)
+    monkeypatch.setattr(logger_module, "console", test_console)
+    monkeypatch.setattr(dir_scanner, "console", test_console)
+    monkeypatch.setattr(aiohttp, "TCPConnector", lambda **kwargs: object())
+    monkeypatch.setattr(aiohttp, "ClientSession", lambda **kwargs: fake_session)
+
+    results = asyncio.run(run_dir_scan(config))
+    discovered = {r.path: r.status_code for r in results}
+
+    assert discovered["/index.php"] == 200
+    assert discovered["/super-sitepanel"] == 403
+    assert discovered["/welcome.html"] == 200
+    assert discovered["/hidden-ui"] == 200

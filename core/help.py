@@ -21,7 +21,7 @@ EXAMPLES
   wired-recon --help
   wired-recon --man
   wired-recon -t example.com --ports 80,443 -o report.json
-  wired-recon -t example.com --dirs --format markdown -o report.md
+  wired-recon -t example.com --dirs --recursive --depth 2 --extract-links -o report.md
 
 AUTHORIZED USE
   Run active scans only against systems you own or are explicitly authorized
