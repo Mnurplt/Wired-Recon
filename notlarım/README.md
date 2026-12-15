@@ -11,3 +11,7 @@ Büyük dil modellerinin (LLM) çalışma prensipleri, uygulama mimarileri, OWAS
 ### [OWASP Top 10 (2025)](OWASP%20Top%2010/README.md)
 
 OWASP Top 10:2025 web uygulama güvenliği riskleri, kök neden analizleri, saldırı senaryoları ve savunma kontrollerini içeren 11 bölümlük ders notu serisi.
+
+### [SSRF (Server-Side Request Forgery)](SSRF/README.md)
+
+Sunucu tarafında istek üretiminin nasıl istismar edilebildiğini, kör SSRF belirtilerini, güvenli tespit yaklaşımını ve savunma katmanlarını ele alan çalışma notları.
