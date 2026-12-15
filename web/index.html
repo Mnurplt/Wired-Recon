@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WIRED RECON // ワイヤード・リコン — Async Network Surface Mapping</title>
+  <meta name="description" content="Wired Recon is a modular, asynchronous Python CLI for authorized network and web attack surface discovery: TCP ports, subdomains, directories, virtual hosts, and offline reports." />
+  <meta property="og:title" content="WIRED RECON // ワイヤード・リコン" />
+  <meta property="og:description" content="PRESENT SCAN // PRESENT RECON — Asynchronous Python CLI for authorized network surface mapping." />
+  <meta property="og:type" content="website" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305080d'/%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='none' stroke='%239bbbd0' stroke-width='1.5'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23c7e4f2'%3E01%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=1.0.1" />
+</head>
+<body>
+  <!-- Authentic Wired Recon 0/1 binary rain canvas -->
+  <canvas id="wired-rain" aria-hidden="true"></canvas>
+  <!-- Subtle CRT scanlines & vignette -->
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <!-- Navigation -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="Wired Recon Home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">WIRED RECON</span>
+        <span class="brand-jp" lang="ja">ワイヤード・リコン</span>
+        <span class="version-pill">v1.0.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#modules">Modules</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#builder">CLI Builder</a>
+        <a href="#install">Install</a>
+        <a href="#portfolio">Engineering</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="rain-toggle" class="icon-btn" type="button" aria-pressed="true" title="Toggle 0/1 binary rain animation">
+          <span class="mono">0/1: <span id="rain-state">ON</span></span>
+        </button>
+        <a class="btn btn-outline btn-sm" href="https://github.com/Mnurplt/Wired-Recon" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span class="mono">PRESENT SCAN <span class="sep">//</span> PRESENT RECON</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span class="glitch-text" data-text="WIRED RECON">WIRED RECON</span>
+            <span class="hero-jp" lang="ja">ワイヤード・リコン</span>
+          </h1>
+
+          <p class="hero-lead">
+            Asynchronous Python CLI for <strong>authorized network &amp; web attack surface mapping</strong>.
+            Chain TCP port discovery, DNS &amp; Certificate Transparency subdomains, directory fuzzing, and virtual-host probing—then export clean offline reports.
+          </p>
+
+          <div class="hero-cta">
+            <a href="#install" class="btn btn-primary">
+              <span>Quick Install</span>
+              <span class="mono" aria-hidden="true">→</span>
+            </a>
+            <button type="button" class="btn btn-ghost copy-trigger" data-copy='pipx install "git+https://github.com/Mnurplt/Wired-Recon.git#subdirectory=cli"'>
+              <span class="mono">$ pipx install wired-recon</span>
+              <span class="copy-badge">Copy</span>
+            </button>
+          </div>
+
+          <div class="hero-meta mono">
+            <span><i class="status-ok">[+]</i> Python 3.9–3.13</span>
+            <span><i class="status-info">[*]</i> asyncio + aiohttp + dnspython</span>
+            <span><i class="status-accent">[#]</i> Offline JSON / HTML / MD</span>
+          </div>
+        </div>
+
+        <!-- Interactive Rich Terminal Preview -->
+        <div class="terminal-shell" aria-label="Interactive Wired Recon CLI preview">
+          <div class="terminal-topbar">
+            <div class="terminal-dots" aria-hidden="true">
+              <span class="dot dot-red"></span>
+              <span class="dot dot-amber"></span>
+              <span class="dot dot-green"></span>
+            </div>
+            <div class="terminal-title mono">wired-recon — zsh</div>
+            <button id="replay-terminal" class="terminal-replay mono" type="button" title="Replay terminal output">↻ Replay</button>
+          </div>
+
+          <div class="terminal-tabs" role="tablist" aria-label="CLI Scan Modes">
+            <button class="term-tab is-active" role="tab" aria-selected="true" data-mode="all">--all</button>
+            <button class="term-tab" role="tab" aria-selected="false" data-mode="ports">--ports</button>
+            <button class="term-tab" role="tab" aria-selected="false" data-mode="subdomains">--subdomains</button>
+            <button class="term-tab" role="tab" aria-selected="false" data-mode="dirs">--dirs</button>
+            <button class="term-tab" role="tab" aria-selected="false" data-mode="vhosts">--vhosts</button>
+          </div>
+
+          <div class="terminal-body mono" id="terminal-output" aria-live="polite">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Telemetry Strip -->
+    <section class="telemetry-strip" aria-label="Key capabilities">
+      <div class="container telemetry-grid">
+        <div class="telemetry-card">
+          <div class="telemetry-value mono">04</div>
+          <div class="telemetry-label">Unified Scan Modules</div>
+          <div class="telemetry-sub">TCP, DNS/OSINT, Dir &amp; VHost</div>
+        </div>
+        <div class="telemetry-card">
+          <div class="telemetry-value mono">1,000</div>
+          <div class="telemetry-label">Max Async Concurrency</div>
+          <div class="telemetry-sub">Semaphore-bounded worker pool</div>
+        </div>
+        <div class="telemetry-card">
+          <div class="telemetry-value mono">0 B</div>
+          <div class="telemetry-label">Report Network Overhead</div>
+          <div class="telemetry-sub">100% offline JSON, HTML &amp; MD</div>
+        </div>
+        <div class="telemetry-card">
+          <div class="telemetry-value mono">CI ✓</div>
+          <div class="telemetry-label">Offline Test Matrix</div>
+          <div class="telemetry-sub">pytest + ruff across Py 3.9–3.13</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modules Section -->
+    <section id="modules" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker mono">━━━ 01 // RECONNAISSANCE MODULES ━━━</div>
+          <h2>Four layers of surface mapping, one coherent CLI.</h2>
+          <p>Run any module standalone or combine them with <code>--all</code> to automatically feed discovered web ports into HTTP fuzzers.</p>
+        </div>
+
+        <div class="modules-grid">
+          <article class="module-card">
+            <div class="module-head">
+              <span class="module-layer mono">L4 TRANSPORT</span>
+              <code class="module-flag">--ports</code>
+            </div>
+            <h3>TCP Port &amp; Banner Scanner</h3>
+            <p>
+              Asynchronous TCP connect scans with IPv4/IPv6 resolution and best-effort service/TLS banner grabbing.
+              Supports presets (<code>top20</code>, <code>top100</code>), comma lists, and inclusive ranges across ports 1–65535.
+            </p>
+            <ul class="module-specs mono">
+              <li><span>[+]</span> Default top20 scan on bare target</li>
+              <li><span>[+]</span> Auto-infers HTTP/HTTPS ports for --all</li>
+              <li><span>[+]</span> Configurable timeout &amp; concurrency</li>
+            </ul>
+          </article>
+
+          <article class="module-card">
+            <div class="module-head">
+              <span class="module-layer mono">L7 DNS / OSINT</span>
+              <code class="module-flag">--subdomains</code>
+            </div>
+            <h3>Subdomain &amp; CT Discovery</h3>
+            <p>
+              Combines high-speed asynchronous DNS wordlist resolution (<code>dnspython</code>) with passive Certificate Transparency lookups via <code>crt.sh</code>.
+            </p>
+            <ul class="module-specs mono">
+              <li><span>[+]</span> Automatic wildcard DNS filtering</li>
+              <li><span>[+]</span> Passive crt.sh transparency enrichment</li>
+              <li><span>[+]</span> Custom --subdomains-wordlist override</li>
+            </ul>
+          </article>
+
+          <article class="module-card">
+            <div class="module-head">
+              <span class="module-layer mono">L7 HTTP</span>
+              <code class="module-flag">--dirs</code>
+            </div>
+            <h3>Directory &amp; File Fuzzer</h3>
+            <p>
+              Concurrent <code>aiohttp</code> enumeration of wordlist paths and configured file extensions with Soft-404 baseline calibration to cut through catch-all noise.
+            </p>
+            <ul class="module-specs mono">
+              <li><span>[+]</span> Soft-404 baseline noise suppression</li>
+              <li><span>[+]</span> Rate pacing via --delay &amp; --retries</li>
+              <li><span>[+]</span> Optional --insecure for self-signed labs</li>
+            </ul>
+          </article>
+
+          <article class="module-card">
+            <div class="module-head">
+              <span class="module-layer mono">L7 HTTP HOST</span>
+              <code class="module-flag">--vhosts</code>
+            </div>
+            <h3>Virtual Host Prober</h3>
+            <p>
+              Probes target HTTP endpoints with candidate <code>Host</code> headers and compares status, length, and body signatures against a calibrated baseline response.
+            </p>
+            <ul class="module-specs mono">
+              <li><span>[+]</span> Baseline similarity diffing</li>
+              <li><span>[+]</span> Surfaces hidden staging &amp; internal vhosts</li>
+              <li><span>[+]</span> Custom --vhosts-wordlist support</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture & Pipeline Section -->
+    <section id="pipeline" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker mono">━━━ 02 // SYSTEM ARCHITECTURE ━━━</div>
+          <h2>From single target to structured report.</h2>
+          <p>Shared configuration, Rich Unicode-safe console logging, and chained module orchestration in pure Python.</p>
+        </div>
+
+        <div class="pipeline-diagram">
+          <div class="pipe-node pipe-entry">
+            <div class="pipe-tag mono">ENTRY // recon.py</div>
+            <h4>CLI &amp; Target Parser</h4>
+            <p>Normalizes domains, IPv4/IPv6 literals, schemes, explicit ports, and validates concurrency caps.</p>
+          </div>
+
+          <div class="pipe-arrow mono" aria-hidden="true">↓</div>
+
+          <div class="pipe-node pipe-core">
+            <div class="pipe-tag mono">CORE // core/</div>
+            <h4>ReconConfig &amp; Rich Logger</h4>
+            <p>Centralized dataclass state, IPv6-aware URL builder, Windows UTF-8 safe console, and <code>--man</code> help engine.</p>
+          </div>
+
+          <div class="pipe-arrow mono" aria-hidden="true">↓</div>
+
+          <div class="pipe-branches">
+            <div class="pipe-branch">
+              <span class="mono branch-badge">L4</span>
+              <strong>port_scanner</strong>
+              <span>TCP + Banners → infers web ports</span>
+            </div>
+            <div class="pipe-branch">
+              <span class="mono branch-badge">DNS</span>
+              <strong>subdomain_scanner</strong>
+              <span>DNS + Wildcard + crt.sh</span>
+            </div>
+            <div class="pipe-branch">
+              <span class="mono branch-badge">HTTP</span>
+              <strong>dir_scanner</strong>
+              <span>Paths + Extensions + Soft-404</span>
+            </div>
+            <div class="pipe-branch">
+              <span class="mono branch-badge">HOST</span>
+              <strong>vhost_scanner</strong>
+              <span>Host Fuzzing + Baseline Diff</span>
+            </div>
+          </div>
+
+          <div class="pipe-arrow mono" aria-hidden="true">↓</div>
+
+          <div class="pipe-node pipe-export">
+            <div class="pipe-tag mono">EXPORT // core/report.py</div>
+            <h4>Offline Report Renderers</h4>
+            <p>Auto-detects format from extension (<code>.json</code>, <code>.html</code>, <code>.md</code>) or explicit <code>--format</code>. Renders strictly from in-memory scan results with zero extra network calls.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive CLI Command Builder -->
+    <section id="builder" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker mono">━━━ 03 // COMMAND BUILDER ━━━</div>
+          <h2>Compose your scan command.</h2>
+          <p>Toggle scan modules, HTTP tuning options, and report export formats to generate a ready-to-run <code>wired-recon</code> invocation.</p>
+        </div>
+
+        <div class="builder-panel">
+          <div class="builder-controls">
+            <div class="control-group">
+              <label for="target-input" class="mono">Target (authorized host / URL)</label>
+              <input id="target-input" type="text" class="text-input mono" value="example.internal" maxlength="253" autocomplete="off" spellcheck="false" placeholder="target.local or https://10.0.0.5:8443" />
+              <div id="target-hint" class="input-hint mono" aria-live="polite"></div>
+            </div>
+
+            <div class="control-group">
+              <span class="group-label mono">Scan Modules</span>
+              <div class="chip-row" id="module-chips">
+                <button type="button" class="chip is-active" data-flag="--all">--all</button>
+                <button type="button" class="chip" data-flag="--ports top100">--ports top100</button>
+                <button type="button" class="chip" data-flag="--subdomains">--subdomains</button>
+                <button type="button" class="chip" data-flag="--dirs">--dirs</button>
+                <button type="button" class="chip" data-flag="--vhosts">--vhosts</button>
+              </div>
+            </div>
+
+            <div class="control-row-split">
+              <div class="control-group">
+                <label for="concurrency-range" class="mono">Concurrency: <strong id="concurrency-val">100</strong></label>
+                <input id="concurrency-range" type="range" min="10" max="500" step="10" value="100" />
+              </div>
+
+              <div class="control-group">
+                <label for="format-select" class="mono">Report Output</label>
+                <select id="format-select" class="select-input mono">
+                  <option value="none">Console only</option>
+                  <option value="html" selected>report.html (HTML)</option>
+                  <option value="json">report.json (JSON)</option>
+                  <option value="md">report.md (Markdown)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="group-label mono">Runtime Flags</span>
+              <div class="chip-row" id="extra-chips">
+                <button type="button" class="chip" data-extra="--insecure">--insecure</button>
+                <button type="button" class="chip" data-extra="--delay 0.2">--delay 0.2</button>
+                <button type="button" class="chip" data-extra="--retries 2">--retries 2</button>
+                <button type="button" class="chip" data-extra="--no-banner">--no-banner</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="builder-output">
+            <div class="output-label mono">GENERATED COMMAND</div>
+            <pre class="command-preview mono"><code id="generated-cmd">wired-recon -t example.internal --all --concurrency 100 -o report.html</code></pre>
+            <button type="button" class="btn btn-primary btn-full copy-trigger" id="copy-builder-btn" data-copy-target="generated-cmd">
+              <span>Copy Command</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installation Section -->
+    <section id="install" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker mono">━━━ 04 // INSTALLATION ━━━</div>
+          <h2>Up and scanning in under a minute.</h2>
+          <p>Requires Python 3.9+. Install globally via <code>pipx</code>, develop locally in a virtual environment, or run inside the non-root Docker container.</p>
+        </div>
+
+        <div class="install-card">
+          <div class="install-tabs" role="tablist" aria-label="Installation methods">
+            <button class="install-tab is-active" role="tab" aria-selected="true" data-install="pipx">pipx (Global)</button>
+            <button class="install-tab" role="tab" aria-selected="false" data-install="venv-unix">Local (Linux / macOS)</button>
+            <button class="install-tab" role="tab" aria-selected="false" data-install="venv-win">Local (Windows PowerShell)</button>
+            <button class="install-tab" role="tab" aria-selected="false" data-install="docker">Docker</button>
+          </div>
+
+          <div class="install-body">
+            <div class="install-pane is-active" data-pane="pipx">
+              <div class="code-block">
+                <pre class="mono"><code id="code-pipx"># Install globally from GitHub (monorepo cli/ package)
+pipx install "git+https://github.com/Mnurplt/Wired-Recon.git#subdirectory=cli"
+
+# Verify installation &amp; open built-in manual
+wired-recon --version
+wired-recon --man</code></pre>
+                <button class="copy-btn mono copy-trigger" type="button" data-copy-target="code-pipx">Copy</button>
+              </div>
+            </div>
+
+            <div class="install-pane" data-pane="venv-unix">
+              <div class="code-block">
+                <pre class="mono"><code id="code-unix">git clone https://github.com/Mnurplt/Wired-Recon.git
+cd Wired-Recon/cli
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+wired-recon --help</code></pre>
+                <button class="copy-btn mono copy-trigger" type="button" data-copy-target="code-unix">Copy</button>
+              </div>
+            </div>
+
+            <div class="install-pane" data-pane="venv-win">
+              <div class="code-block">
+                <pre class="mono"><code id="code-win">git clone https://github.com/Mnurplt/Wired-Recon.git
+cd Wired-Recon\cli
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e .
+wired-recon --help</code></pre>
+                <button class="copy-btn mono copy-trigger" type="button" data-copy-target="code-win">Copy</button>
+              </div>
+            </div>
+
+            <div class="install-pane" data-pane="docker">
+              <div class="code-block">
+                <pre class="mono"><code id="code-docker"># Build non-root python:3.13-slim container
+docker build -t wired-recon ./cli
+
+# Run against an authorized target
+docker run --rm wired-recon -t &lt;authorized-target&gt; --ports 80,443 --no-banner</code></pre>
+                <button class="copy-btn mono copy-trigger" type="button" data-copy-target="code-docker">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Engineering & Portfolio Section -->
+    <section id="portfolio" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker mono">━━━ 05 // ENGINEERING &amp; RESEARCH ━━━</div>
+          <h2>Built as a verifiable security engineering portfolio.</h2>
+          <p>Beyond the CLI, the repository documents architecture decisions, offline unit tests, hands-on security labs, and vulnerability research.</p>
+        </div>
+
+        <div class="portfolio-grid">
+          <a class="portfolio-card" href="https://github.com/Mnurplt/Wired-Recon/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">
+            <span class="mono card-idx">DOC // 01</span>
+            <h3>Architecture &amp; Walkthroughs</h3>
+            <p>Module boundaries, concurrency design, IPv6 URL normalization, and annotated code structure guides.</p>
+            <span class="card-link mono">docs/architecture.md →</span>
+          </a>
+
+          <a class="portfolio-card" href="https://github.com/Mnurplt/Wired-Recon/tree/main/cli/tests" target="_blank" rel="noopener noreferrer">
+            <span class="mono card-idx">TEST // 02</span>
+            <h3>Offline Pytest &amp; Ruff CI</h3>
+            <p>Deterministic unit tests for parsers, scanners, CLI flags, and report renderers—zero live network traffic required.</p>
+            <span class="card-link mono">cli/tests/ →</span>
+          </a>
+
+          <a class="portfolio-card" href="https://github.com/Mnurplt/Wired-Recon/tree/main/labs" target="_blank" rel="noopener noreferrer">
+            <span class="mono card-idx">LABS // 03</span>
+            <h3>Hands-On Security Labs</h3>
+            <p>Detailed PortSwigger (Blind SQLi, DOM XSS) and Hackviser write-ups documenting real exploitation paths.</p>
+            <span class="card-link mono">labs/ →</span>
+          </a>
+
+          <a class="portfolio-card" href="https://github.com/Mnurplt/Wired-Recon/tree/main/research" target="_blank" rel="noopener noreferrer">
+            <span class="mono card-idx">R&amp;D // 04</span>
+            <h3>Vulnerability Research</h3>
+            <p>In-depth XSS context and payload analysis notes exploring parser differentials and sink behaviors.</p>
+            <span class="card-link mono">research/ →</span>
+          </a>
+        </div>
+
+        <!-- Authorized Use Notice -->
+        <aside class="notice-banner" role="note" aria-label="Authorized use notice">
+          <div class="notice-icon mono">[!]</div>
+          <div>
+            <h4>Authorized Security Testing Only</h4>
+            <p>
+              Wired Recon generates active TCP, DNS, and HTTP network requests. Use it strictly on systems you own or have explicit written authorization to assess.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <div class="mono footer-title">WIRED RECON <span class="sep">//</span> <span lang="ja">ワイヤード・リコン</span></div>
+        <div class="footer-quote mono">PRESENT SCAN // PRESENT RECON — NETWORK SURFACE MAPPING</div>
+      </div>
+      <div class="footer-links mono">
+        <a href="https://github.com/Mnurplt/Wired-Recon" target="_blank" rel="noopener noreferrer">Repository</a>
+        <a href="https://github.com/Mnurplt/Wired-Recon/blob/main/README.md" target="_blank" rel="noopener noreferrer">README</a>
+        <a href="https://github.com/Mnurplt/Wired-Recon/blob/main/docs/architecture.md" target="_blank" rel="noopener noreferrer">Architecture</a>
+        <a href="https://github.com/Mnurplt/Wired-Recon/actions/workflows/tests.yml" target="_blank" rel="noopener noreferrer">CI Status</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js?v=1.0.1"></script>
+</body>
+</html>

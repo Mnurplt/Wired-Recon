@@ -12,7 +12,8 @@ This repository organizes all internship work into clear, verifiable categories:
 
 | Category | Location | Contents |
 |---|---|---|
-| **Engineering Project** | [`recon.py`](recon.py), [`core/`](core/), [`modules/`](modules/), [`tests/`](tests/) | Async reconnaissance CLI (`wired-recon`), offline report renderers, Docker & CI |
+| **CLI Application** | [`cli/recon.py`](cli/recon.py), [`cli/core/`](cli/core/), [`cli/modules/`](cli/modules/), [`cli/tests/`](cli/tests/) | Async reconnaissance CLI (`wired-recon`), offline report renderers, Docker & CI |
+| **Web Landing Page** | [`web/`](web/) | Static landing page (`index.html`, `styles.css`, `app.js`) deployed via GitHub Pages |
 | **Architecture & Roadmap** | [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), [`docs/architecture.md`](docs/architecture.md), [`docs/code-structure/`](docs/code-structure/) | System architecture, tech stack, success criteria, module walkthroughs |
 | **Security Labs** | [`labs/`](labs/README.md) | Hands-on PortSwigger (Blind SQLi, DOM XSS) & Hackviser exercise write-ups |
 | **Vulnerability Research** | [`research/`](research/README.md) | In-depth XSS context and payload analysis notes |
@@ -54,18 +55,19 @@ pipx ensurepath
 Open a new terminal after `ensurepath`, then install Wired Recon directly from the repository:
 
 ```text
-pipx install git+https://github.com/Mnurplt/Wired-Recon.git
+pipx install "git+https://github.com/Mnurplt/Wired-Recon.git#subdirectory=cli"
 ```
 
 The `wired-recon` command is then available from any working directory. Upgrade it with `pipx upgrade wired-recon`.
 
 ### Install from a local checkout
 
-For development, install runtime dependencies in a project virtual environment from the repository root:
+For development, install runtime dependencies in a project virtual environment from the `cli/` directory:
 
 Linux or macOS:
 
 ```bash
+cd cli
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
@@ -74,6 +76,7 @@ python -m pip install -e .
 In Windows PowerShell:
 
 ```powershell
+cd cli
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -e .
@@ -147,9 +150,10 @@ Pass `-o`/`--output` to save results. JSON is the default; `.html`, `.md`, and `
 
 ## Tests
 
-Run the local, offline tests with:
+Run the local, offline tests from the `cli/` directory with:
 
 ```bash
+cd cli
 python -m pytest
 ```
 
@@ -158,13 +162,10 @@ They cover port-specification parsing, CLI help/version/manual behavior, target 
 ## Repository layout
 
 ```text
-core/                 Configuration, logging, help text, and offline report renderers
-modules/              Port, subdomain, directory, and virtual-host scan modules
-wordlists/            Built-in directory, subdomain, and virtual-host candidates
-tests/                Offline parser, CLI, scan module, and report tests
+cli/                  Python CLI application (recon.py, core/, modules/, wordlists/, tests/, Dockerfile)
+web/                  Static landing page for GitHub Pages (index.html, styles.css, app.js)
 docs/                 System architecture guide (architecture.md) and code walkthroughs
 labs/                 Hands-on PortSwigger & Hackviser security lab write-ups
 research/             Vulnerability research notes
-recon.py              CLI entry point and scan orchestration
 IMPLEMENTATION_PLAN.md Project roadmap, tech stack, and success criteria
 ```

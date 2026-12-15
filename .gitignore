@@ -45,8 +45,9 @@ desktop.ini
 # Output / Scan Reports
 reports/
 *.json
-!wordlists/*.json
+!cli/wordlists/*.json
 *.html
+!web/*.html
 *.log
 
 # Test caches
