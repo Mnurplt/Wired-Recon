@@ -11,6 +11,7 @@ from .models import (
     Severity,
     XSSFinding,
 )
+from .remediation import get_critical_chars_for_context, get_remediation
 
 __all__ = [
     "CodeExample",
@@ -23,4 +24,6 @@ __all__ = [
     "analyze_js_context",
     "detect_context_at_offset",
     "detect_contexts_in_html",
+    "get_critical_chars_for_context",
+    "get_remediation",
 ]
