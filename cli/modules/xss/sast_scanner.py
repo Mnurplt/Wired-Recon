@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 from .context_parser import detect_context_at_offset
 from .models import ContextType, Severity, XSSFinding
@@ -69,6 +69,36 @@ _EJS_RAW_RE = re.compile(r"<%-\s*(.+?)\s*%>", re.DOTALL)
 _EJS_ESCAPED_RE = re.compile(r"<%=\s*(.+?)\s*%>", re.DOTALL)
 _PHP_ECHO_RE = re.compile(r"<\?(?:=|php\s+echo\b)(.+?)\?>", re.IGNORECASE | re.DOTALL)
 _PY_MARK_SAFE_RE = re.compile(r"\b(?:Markup|mark_safe)\s*\((.+?)\)")
+
+# Common DOM taint sources used to elevate DOM sink confidence/severity
+_DOM_TAINT_SOURCES_RE = re.compile(
+    r"\b(?:location\.(?:search|hash|href|pathname)|document\.(?:URL|documentURI|referrer|cookie)|"
+    r"window\.name|URLSearchParams)\b"
+)
+
+# DOM / Frontend sink patterns: (regex, ContextType, sink_label)
+_DOM_SINK_PATTERNS: Sequence[Tuple[re.Pattern[str], ContextType, str]] = (
+    (re.compile(r"\.innerHTML\s*(?:\+?=)"), ContextType.DOM_HTML_SINK, "innerHTML"),
+    (re.compile(r"\.outerHTML\s*(?:\+?=)"), ContextType.DOM_HTML_SINK, "outerHTML"),
+    (re.compile(r"\.insertAdjacentHTML\s*\("), ContextType.DOM_HTML_SINK, "insertAdjacentHTML"),
+    (re.compile(r"\bdocument\.write(?:ln)?\s*\("), ContextType.DOM_HTML_SINK, "document.write"),
+    (re.compile(r"\bdangerouslySetInnerHTML\s*=\s*\{\{"), ContextType.DOM_HTML_SINK, "dangerouslySetInnerHTML"),
+    (re.compile(r"\bv-html\s*=\s*['\"]"), ContextType.DOM_HTML_SINK, "v-html"),
+    (re.compile(r"\$\([^)]+\)\.html\s*\([^)]+\)"), ContextType.DOM_HTML_SINK, "jQuery.html()"),
+    (re.compile(r"\beval\s*\("), ContextType.DOM_EXEC_SINK, "eval()"),
+    (re.compile(r"\bnew\s+Function\s*\("), ContextType.DOM_EXEC_SINK, "new Function()"),
+    (
+        re.compile(r"\b(?:setTimeout|setInterval)\s*\(\s*['\"`]"),
+        ContextType.DOM_EXEC_SINK,
+        "setTimeout/setInterval(string)",
+    ),
+    (re.compile(r"\b(?:window\.)?location(?:\.href)?\s*="), ContextType.DOM_URL_SINK, "location.href"),
+    (
+        re.compile(r"\b(?:window\.)?location\.(?:assign|replace)\s*\("),
+        ContextType.DOM_URL_SINK,
+        "location.assign/replace",
+    ),
+)
 
 
 def _infer_language(path: Path) -> str:
@@ -289,6 +319,25 @@ def scan_source_code(
                 Severity.HIGH,
                 "python",
             )
+
+    # 6. DOM XSS Sinks (JS/TS/JSX/Vue/HTML inline scripts)
+    file_has_taint_source = bool(_DOM_TAINT_SOURCES_RE.search(source_code))
+    for pattern, sink_ctx, sink_label in _DOM_SINK_PATTERNS:
+        for m in pattern.finditer(source_code):
+            line_text = _line_snippet(source_code, m.start())
+            if "DOMPurify.sanitize" in line_text:
+                continue
+            after_match = (
+                line_text[line_text.find(m.group(0)) + len(m.group(0)) :].strip()
+                if m.group(0) in line_text
+                else ""
+            )
+            if sink_ctx == ContextType.DOM_HTML_SINK and re.match(r"^['\"][^'\"$]*['\"]\s*;?$", after_match):
+                continue
+            sev = _severity_for_sast_context(sink_ctx, is_raw=True)
+            if file_has_taint_source and sev == Severity.HIGH:
+                sev = Severity.CRITICAL
+            _add(m.start(), f"DOM Sink: {sink_label}", sink_ctx, sev, "javascript")
 
     findings.sort(key=lambda f: (f.line, f.column))
     return findings
