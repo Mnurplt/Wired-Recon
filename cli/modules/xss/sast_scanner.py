@@ -1,0 +1,294 @@
+"""
+Static (SAST) XSS Context & DOM Sink Scanner.
+
+Analyzes HTML templates (Jinja2, Django, PHP, EJS, Handlebars, Vue), JSX/TSX,
+JavaScript/TypeScript, and Python files. Combines pattern matching with the
+offset-tracking HTML/JS/CSS context parser so even auto-escaped template
+expressions (e.g. `{{ var }}` inside `<script>`, `href=`, `onclick=`, or
+unquoted attributes) are accurately flagged with context-specific remediations.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+from .context_parser import detect_context_at_offset
+from .models import ContextType, Severity, XSSFinding
+from .remediation import get_remediation
+
+SUPPORTED_EXTENSIONS = frozenset({
+    ".html",
+    ".htm",
+    ".j2",
+    ".jinja",
+    ".jinja2",
+    ".php",
+    ".phtml",
+    ".ejs",
+    ".hbs",
+    ".handlebars",
+    ".js",
+    ".ts",
+    ".jsx",
+    ".tsx",
+    ".vue",
+    ".py",
+})
+
+SKIP_DIRS = frozenset({
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    "dist",
+    "build",
+})
+
+# Contexts where default HTML autoescaping is NOT sufficient
+AUTOESCAPE_INSUFFICIENT_CONTEXTS = frozenset({
+    ContextType.HTML_ATTR_UNQUOTED,
+    ContextType.HTML_ATTR_URL,
+    ContextType.HTML_ATTR_EVENT,
+    ContextType.HTML_TAG_OR_ATTR_NAME,
+    ContextType.JS_STRING_DOUBLE,
+    ContextType.JS_STRING_SINGLE,
+    ContextType.JS_TEMPLATE_LITERAL,
+    ContextType.JS_CODE,
+    ContextType.JS_COMMENT,
+    ContextType.CSS_STYLE,
+})
+
+# Template expression patterns
+_JINJA_EXPR_RE = re.compile(r"\{\{\s*(.+?)\s*\}\}", re.DOTALL)
+_HBS_RAW_RE = re.compile(r"\{\{\{\s*(.+?)\s*\}\}\}", re.DOTALL)
+_EJS_RAW_RE = re.compile(r"<%-\s*(.+?)\s*%>", re.DOTALL)
+_EJS_ESCAPED_RE = re.compile(r"<%=\s*(.+?)\s*%>", re.DOTALL)
+_PHP_ECHO_RE = re.compile(r"<\?(?:=|php\s+echo\b)(.+?)\?>", re.IGNORECASE | re.DOTALL)
+_PY_MARK_SAFE_RE = re.compile(r"\b(?:Markup|mark_safe)\s*\((.+?)\)")
+
+
+def _infer_language(path: Path) -> str:
+    ext = path.suffix.lower()
+    if ext in (".py", ".j2", ".jinja", ".jinja2"):
+        return "python"
+    if ext in (".php", ".phtml"):
+        return "php"
+    if ext in (".js", ".ts", ".jsx", ".tsx", ".vue", ".ejs", ".hbs", ".handlebars"):
+        return "javascript"
+    return "python"
+
+
+def _line_col(text: str, offset: int) -> Tuple[int, int]:
+    line = text.count("\n", 0, offset) + 1
+    last_nl = text.rfind("\n", 0, offset)
+    col = offset - last_nl if last_nl != -1 else offset + 1
+    return line, col
+
+
+def _line_snippet(text: str, offset: int) -> str:
+    start = text.rfind("\n", 0, offset)
+    end = text.find("\n", offset)
+    line_start = 0 if start == -1 else start + 1
+    line_end = len(text) if end == -1 else end
+    return text[line_start:line_end].strip()[:180]
+
+
+def _severity_for_sast_context(context: ContextType, is_raw: bool) -> Severity:
+    if context in (
+        ContextType.JS_CODE,
+        ContextType.HTML_ATTR_EVENT,
+        ContextType.HTML_TAG_OR_ATTR_NAME,
+        ContextType.DOM_EXEC_SINK,
+    ):
+        return Severity.CRITICAL
+    if is_raw or context in (
+        ContextType.HTML_ATTR_URL,
+        ContextType.HTML_ATTR_UNQUOTED,
+        ContextType.JS_STRING_DOUBLE,
+        ContextType.JS_STRING_SINGLE,
+        ContextType.JS_TEMPLATE_LITERAL,
+        ContextType.DOM_HTML_SINK,
+        ContextType.DOM_URL_SINK,
+    ):
+        return Severity.HIGH
+    return Severity.MEDIUM
+
+
+def _detect_template_context(source: str, start: int, end: int) -> ContextType:
+    """
+    Replace the template expression span `[start:end]` with a clean placeholder token
+    of identical length before running the HTML/JS/CSS state-machine parser so
+    template syntax (`{{ ... }}`, `<?= ... ?>`) never confuses tag/quote parsing.
+    """
+    placeholder = "X" * max(1, end - start)
+    sanitized = source[:start] + placeholder + source[end:]
+    match = detect_context_at_offset(sanitized, start, marker_length=len(placeholder))
+    return match.context
+
+
+def scan_source_code(
+    source_code: str,
+    source_name: str = "<snippet>",
+    language: Optional[str] = None,
+) -> List[XSSFinding]:
+    """
+    Statically analyze a single source/template string for context-aware XSS risks.
+    """
+    findings: List[XSSFinding] = []
+    seen_keys: set[Tuple[int, str]] = set()
+    lang = language or "python"
+
+    def _add(
+        offset: int,
+        sink_label: str,
+        context: ContextType,
+        severity: Severity,
+        detected_lang: str,
+    ) -> None:
+        line, col = _line_col(source_code, offset)
+        key = (line, f"{sink_label}:{context.value}")
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        findings.append(
+            XSSFinding(
+                mode="sast",
+                source=source_name,
+                parameter_or_sink=sink_label,
+                context=context,
+                severity=severity,
+                line=line,
+                column=col,
+                snippet=_line_snippet(source_code, offset),
+                language=detected_lang,
+                remediation=get_remediation(context, language=detected_lang),
+            )
+        )
+
+    ext = Path(source_name).suffix.lower() if source_name != "<snippet>" else ""
+    is_jsx_or_js = ext in (".js", ".ts", ".jsx", ".tsx")
+    is_jinja_eligible = ext in ("", ".html", ".htm", ".j2", ".jinja", ".jinja2") and not is_jsx_or_js
+
+    # 1. Handlebars triple-stash raw output: {{{ var }}}
+    if not is_jsx_or_js:
+        for m in _HBS_RAW_RE.finditer(source_code):
+            ctx = _detect_template_context(source_code, m.start(), m.end())
+            _add(
+                m.start(),
+                f"Handlebars raw {{{{{{{m.group(1).strip()}}}}}}}",
+                ctx,
+                _severity_for_sast_context(ctx, True),
+                "javascript",
+            )
+
+    # 2. Jinja2 / Django expressions: {{ expr }}
+    if is_jinja_eligible:
+        for m in _JINJA_EXPR_RE.finditer(source_code):
+            if m.start() > 0 and source_code[m.start() - 1] == "{":
+                continue
+            expr = m.group(1).strip()
+            if re.match(r"^(?:url_for|static|csrf_token)\s*\(", expr):
+                continue
+            ctx = _detect_template_context(source_code, m.start(), m.end())
+            is_raw = bool(re.search(r"\|\s*safe\b", expr))
+            has_tojson = bool(re.search(r"\|\s*tojson\b", expr))
+            has_numeric_cast = bool(re.search(r"\|\s*(?:int|float)\b", expr))
+
+            if is_raw:
+                _add(
+                    m.start(),
+                    f"Template raw output: {{{{ {expr} }}}}",
+                    ctx,
+                    _severity_for_sast_context(ctx, True),
+                    "python",
+                )
+            elif ctx in AUTOESCAPE_INSUFFICIENT_CONTEXTS:
+                if ctx in (
+                    ContextType.JS_CODE,
+                    ContextType.JS_STRING_DOUBLE,
+                    ContextType.JS_STRING_SINGLE,
+                ) and (has_tojson or has_numeric_cast):
+                    continue
+                _add(
+                    m.start(),
+                    f"Context-unsafe template expr: {{{{ {expr} }}}}",
+                    ctx,
+                    _severity_for_sast_context(ctx, False),
+                    "python",
+                )
+
+    # 3. EJS raw (<%- ... %>) and escaped (<%= ... %>) in dangerous contexts
+    for m in _EJS_RAW_RE.finditer(source_code):
+        ctx = _detect_template_context(source_code, m.start(), m.end())
+        _add(
+            m.start(),
+            f"EJS raw output: <%- {m.group(1).strip()} %>",
+            ctx,
+            _severity_for_sast_context(ctx, True),
+            "javascript",
+        )
+
+    for m in _EJS_ESCAPED_RE.finditer(source_code):
+        ctx = _detect_template_context(source_code, m.start(), m.end())
+        if ctx in AUTOESCAPE_INSUFFICIENT_CONTEXTS:
+            _add(
+                m.start(),
+                f"EJS context-unsafe expr: <%= {m.group(1).strip()} %>",
+                ctx,
+                _severity_for_sast_context(ctx, False),
+                "javascript",
+            )
+
+    # 4. PHP echo / short echo: <?= ... ?> or <?php echo ... ?>
+    for m in _PHP_ECHO_RE.finditer(source_code):
+        expr = m.group(1).strip()
+        ctx = _detect_template_context(source_code, m.start(), m.end())
+        has_html_escape = bool(re.search(r"\b(?:htmlspecialchars|htmlentities)\s*\(", expr))
+        has_json_encode = bool(re.search(r"\bjson_encode\s*\(", expr))
+        has_intval = bool(re.search(r"\b(?:intval|\(int\))", expr))
+
+        if has_intval:
+            continue
+        if has_json_encode and ctx in (
+            ContextType.JS_CODE,
+            ContextType.JS_STRING_DOUBLE,
+            ContextType.JS_STRING_SINGLE,
+        ):
+            continue
+        if not has_html_escape:
+            _add(
+                m.start(),
+                f"PHP unescaped echo: {expr[:40]}",
+                ctx,
+                _severity_for_sast_context(ctx, True),
+                "php",
+            )
+        elif ctx in AUTOESCAPE_INSUFFICIENT_CONTEXTS:
+            _add(
+                m.start(),
+                f"PHP htmlspecialchars in unsafe context ({ctx.value})",
+                ctx,
+                _severity_for_sast_context(ctx, False),
+                "php",
+            )
+
+    # 5. Python Markup(...) / mark_safe(...)
+    if lang == "python" or source_name.endswith(".py"):
+        for m in _PY_MARK_SAFE_RE.finditer(source_code):
+            inner = m.group(1).strip()
+            if re.match(r"^['\"][^'\"]*['\"]$", inner):
+                continue
+            _add(
+                m.start(),
+                f"Python raw HTML wrapper: {m.group(0)[:45]}",
+                ContextType.HTML_TEXT,
+                Severity.HIGH,
+                "python",
+            )
+
+    findings.sort(key=lambda f: (f.line, f.column))
+    return findings
