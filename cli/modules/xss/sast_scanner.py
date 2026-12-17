@@ -13,7 +13,11 @@ import re
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
-from .context_parser import detect_context_at_offset, detect_contexts_in_html
+from .context_parser import (
+    _tokenize_html_spans,
+    detect_context_at_offset,
+    detect_contexts_in_html,
+)
 from .models import ContextType, Severity, XSSFinding
 from .remediation import get_remediation
 
@@ -69,6 +73,12 @@ _EJS_RAW_RE = re.compile(r"<%-\s*(.+?)\s*%>", re.DOTALL)
 _EJS_ESCAPED_RE = re.compile(r"<%=\s*(.+?)\s*%>", re.DOTALL)
 _PHP_ECHO_RE = re.compile(r"<\?(?:=|php\s+echo\b)(.+?)\?>", re.IGNORECASE | re.DOTALL)
 _PY_MARK_SAFE_RE = re.compile(r"\b(?:Markup|mark_safe)\s*\((.+?)\)")
+_ALL_TEMPLATE_SPANS_RE = re.compile(
+    r"\{\{\{.+?\}\}\}|\{\{.+?\}\}|<%[-=].+?%>|<\?(?:=|php\s+echo\b).+?\?>",
+    re.IGNORECASE | re.DOTALL,
+)
+_DOMPURIFY_CALL_RE = re.compile(r"\bDOMPurify\.sanitize\s*\(")
+_JS_COMMENT_STRIP_RE = re.compile(r"//[^\n]*|/\*.*?\*/")
 
 # Common DOM taint sources used to elevate DOM sink confidence/severity
 _DOM_TAINT_SOURCES_RE = re.compile(
@@ -148,16 +158,17 @@ def _severity_for_sast_context(context: ContextType, is_raw: bool) -> Severity:
     return Severity.MEDIUM
 
 
-def _detect_template_context(source: str, start: int, end: int) -> ContextType:
+def _mask_all_template_expressions(source: str) -> str:
     """
-    Replace the template expression span `[start:end]` with a clean placeholder token
-    of identical length before running the HTML/JS/CSS state-machine parser so
-    template syntax (`{{ ... }}`, `<?= ... ?>`) never confuses tag/quote parsing.
+    Replace all template expressions with equal-length 'X' placeholders in one O(N)
+    pass so HTML/JS tokenization runs once per file instead of once per expression.
     """
-    placeholder = "X" * max(1, end - start)
-    sanitized = source[:start] + placeholder + source[end:]
-    match = detect_context_at_offset(sanitized, start, marker_length=len(placeholder))
-    return match.context
+    return _ALL_TEMPLATE_SPANS_RE.sub(lambda m: "X" * (m.end() - m.start()), source)
+
+
+def _strip_js_comments_on_line(line: str) -> str:
+    """Remove // and /* */ comments from a single line before sanitizer checks."""
+    return _JS_COMMENT_STRIP_RE.sub("", line)
 
 
 def scan_source_code(
@@ -203,10 +214,30 @@ def scan_source_code(
     is_jsx_or_js = ext in (".js", ".ts", ".jsx", ".tsx")
     is_jinja_eligible = ext in ("", ".html", ".htm", ".j2", ".jinja", ".jinja2") and not is_jsx_or_js
 
+    # Lazily tokenize the masked document at most ONCE per file (O(N) + O(log S) lookups)
+    masked_source: Optional[str] = None
+    cached_spans = None
+    cached_starts: Optional[List[int]] = None
+
+    def _ctx_at(start: int, end: int) -> ContextType:
+        nonlocal masked_source, cached_spans, cached_starts
+        if masked_source is None:
+            masked_source = _mask_all_template_expressions(source_code)
+            cached_spans = _tokenize_html_spans(masked_source)
+            cached_starts = [s.start for s in cached_spans]
+        match = detect_context_at_offset(
+            masked_source,
+            start,
+            marker_length=max(1, end - start),
+            _spans=cached_spans,
+            _span_starts=cached_starts,
+        )
+        return match.context
+
     # 1. Handlebars triple-stash raw output: {{{ var }}}
     if not is_jsx_or_js:
         for m in _HBS_RAW_RE.finditer(source_code):
-            ctx = _detect_template_context(source_code, m.start(), m.end())
+            ctx = _ctx_at(m.start(), m.end())
             _add(
                 m.start(),
                 f"Handlebars raw {{{{{{{m.group(1).strip()}}}}}}}",
@@ -223,7 +254,7 @@ def scan_source_code(
             expr = m.group(1).strip()
             if re.match(r"^(?:url_for|static|csrf_token)\s*\(", expr):
                 continue
-            ctx = _detect_template_context(source_code, m.start(), m.end())
+            ctx = _ctx_at(m.start(), m.end())
             is_raw = bool(re.search(r"\|\s*safe\b", expr))
             has_tojson = bool(re.search(r"\|\s*tojson\b", expr))
             has_numeric_cast = bool(re.search(r"\|\s*(?:int|float)\b", expr))
@@ -253,7 +284,7 @@ def scan_source_code(
 
     # 3. EJS raw (<%- ... %>) and escaped (<%= ... %>) in dangerous contexts
     for m in _EJS_RAW_RE.finditer(source_code):
-        ctx = _detect_template_context(source_code, m.start(), m.end())
+        ctx = _ctx_at(m.start(), m.end())
         _add(
             m.start(),
             f"EJS raw output: <%- {m.group(1).strip()} %>",
@@ -263,7 +294,7 @@ def scan_source_code(
         )
 
     for m in _EJS_ESCAPED_RE.finditer(source_code):
-        ctx = _detect_template_context(source_code, m.start(), m.end())
+        ctx = _ctx_at(m.start(), m.end())
         if ctx in AUTOESCAPE_INSUFFICIENT_CONTEXTS:
             _add(
                 m.start(),
@@ -276,7 +307,7 @@ def scan_source_code(
     # 4. PHP echo / short echo: <?= ... ?> or <?php echo ... ?>
     for m in _PHP_ECHO_RE.finditer(source_code):
         expr = m.group(1).strip()
-        ctx = _detect_template_context(source_code, m.start(), m.end())
+        ctx = _ctx_at(m.start(), m.end())
         has_html_escape = bool(re.search(r"\b(?:htmlspecialchars|htmlentities)\s*\(", expr))
         has_json_encode = bool(re.search(r"\bjson_encode\s*\(", expr))
         has_intval = bool(re.search(r"\b(?:intval|\(int\))", expr))
@@ -325,11 +356,12 @@ def scan_source_code(
     for pattern, sink_ctx, sink_label in _DOM_SINK_PATTERNS:
         for m in pattern.finditer(source_code):
             line_text = _line_snippet(source_code, m.start())
-            if "DOMPurify.sanitize" in line_text:
+            code_only = _strip_js_comments_on_line(line_text)
+            if _DOMPURIFY_CALL_RE.search(code_only):
                 continue
             after_match = (
-                line_text[line_text.find(m.group(0)) + len(m.group(0)) :].strip()
-                if m.group(0) in line_text
+                code_only[code_only.find(m.group(0)) + len(m.group(0)) :].strip()
+                if m.group(0) in code_only
                 else ""
             )
             if sink_ctx == ContextType.DOM_HTML_SINK and re.match(r"^['\"][^'\"$]*['\"]\s*;?$", after_match):
