@@ -18,6 +18,7 @@ from .models import (
     XSSFinding,
 )
 from .remediation import get_critical_chars_for_context, get_remediation
+from .sast_scanner import analyze_html_snippet, scan_path_for_xss, scan_source_code
 
 __all__ = [
     "CodeExample",
@@ -27,6 +28,7 @@ __all__ = [
     "RemediationAdvice",
     "Severity",
     "XSSFinding",
+    "analyze_html_snippet",
     "analyze_js_context",
     "analyze_security_headers",
     "build_filter_probe",
@@ -35,5 +37,7 @@ __all__ = [
     "get_critical_chars_for_context",
     "get_remediation",
     "parse_filter_probe_response",
+    "scan_path_for_xss",
+    "scan_source_code",
     "scan_url_for_xss_context",
 ]

@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
-from .context_parser import detect_context_at_offset
+from .context_parser import detect_context_at_offset, detect_contexts_in_html
 from .models import ContextType, Severity, XSSFinding
 from .remediation import get_remediation
 
@@ -340,4 +340,68 @@ def scan_source_code(
             _add(m.start(), f"DOM Sink: {sink_label}", sink_ctx, sev, "javascript")
 
     findings.sort(key=lambda f: (f.line, f.column))
+    return findings
+
+
+def scan_path_for_xss(target_path: Path) -> List[XSSFinding]:
+    """
+    Scan a single file or recursively scan a directory for XSS context vulnerabilities.
+    """
+    path = Path(target_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Path not found: {path}")
+
+    files: List[Path] = []
+    if path.is_file():
+        files.append(path)
+    else:
+        for candidate in sorted(path.rglob("*")):
+            if not candidate.is_file():
+                continue
+            if any(part in SKIP_DIRS for part in candidate.parts):
+                continue
+            if candidate.suffix.lower() in SUPPORTED_EXTENSIONS:
+                files.append(candidate)
+
+    all_findings: List[XSSFinding] = []
+    for file_path in files:
+        try:
+            content = file_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        lang = _infer_language(file_path)
+        all_findings.extend(scan_source_code(content, source_name=str(file_path), language=lang))
+
+    return all_findings
+
+
+def analyze_html_snippet(
+    html: str,
+    marker: str,
+    language: Optional[str] = None,
+) -> List[XSSFinding]:
+    """
+    Directly analyze an HTML/JS snippet containing `marker` and return findings
+    with exact context classification and deterministic OWASP remediations.
+    """
+    matches = detect_contexts_in_html(html, marker)
+    findings: List[XSSFinding] = []
+    for match in matches:
+        sev = _severity_for_sast_context(match.context, is_raw=True)
+        findings.append(
+            XSSFinding(
+                mode="snippet",
+                source="<snippet>",
+                parameter_or_sink=marker,
+                context=match.context,
+                severity=sev,
+                line=match.line,
+                column=match.column,
+                snippet=match.snippet,
+                tag_name=match.tag_name,
+                attr_name=match.attr_name,
+                language=language,
+                remediation=get_remediation(match.context, language=language),
+            )
+        )
     return findings
