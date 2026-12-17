@@ -7,6 +7,7 @@ and comments without normalizing away character offsets or quote styles.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 import re
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
@@ -322,32 +323,50 @@ def _tokenize_html_spans(html: str) -> List[_SpanContext]:
     return spans
 
 
+def _find_span_for_offset(
+    spans: List[_SpanContext],
+    span_starts: List[int],
+    offset: int,
+) -> Optional[_SpanContext]:
+    """Locate the span containing `offset` in O(log S) time using binary search."""
+    pos = bisect_right(span_starts, offset) - 1
+    if pos >= 0:
+        candidate = spans[pos]
+        if candidate.start <= offset < candidate.end:
+            return candidate
+    return None
+
+
 def detect_context_at_offset(
     html: str,
     offset: int,
     marker_length: int = 1,
+    *,
+    _spans: Optional[List[_SpanContext]] = None,
+    _span_starts: Optional[List[int]] = None,
 ) -> ContextMatch:
     """Detect the exact XSS context at a specific 0-based `offset` in an HTML document."""
-    spans = _tokenize_html_spans(html)
+    spans = _spans if _spans is not None else _tokenize_html_spans(html)
+    span_starts = _span_starts if _span_starts is not None else [s.start for s in spans]
     line, col = _line_col(html, offset)
     snippet = _extract_snippet(html, offset, marker_length)
 
-    for span in spans:
-        if span.start <= offset < span.end:
-            ctx = span.context
-            if ctx == ContextType.JS_CODE and span.tag_name == RAW_SCRIPT_TAG:
-                js_block = html[span.start : span.end]
-                ctx = analyze_js_context(js_block, offset - span.start)
-            return ContextMatch(
-                context=ctx,
-                offset=offset,
-                line=line,
-                column=col,
-                snippet=snippet,
-                tag_name=span.tag_name,
-                attr_name=span.attr_name,
-                quote_char=span.quote_char,
-            )
+    span = _find_span_for_offset(spans, span_starts, offset)
+    if span is not None:
+        ctx = span.context
+        if ctx == ContextType.JS_CODE and span.tag_name == RAW_SCRIPT_TAG:
+            js_block = html[span.start : span.end]
+            ctx = analyze_js_context(js_block, offset - span.start)
+        return ContextMatch(
+            context=ctx,
+            offset=offset,
+            line=line,
+            column=col,
+            snippet=snippet,
+            tag_name=span.tag_name,
+            attr_name=span.attr_name,
+            quote_char=span.quote_char,
+        )
 
     return ContextMatch(
         context=ContextType.HTML_TEXT,
@@ -364,6 +383,7 @@ def detect_contexts_in_html(html: str, marker: str) -> List[ContextMatch]:
         return []
 
     spans = _tokenize_html_spans(html)
+    span_starts = [s.start for s in spans]
     matches: List[ContextMatch] = []
     start = 0
 
@@ -374,12 +394,7 @@ def detect_contexts_in_html(html: str, marker: str) -> List[ContextMatch]:
 
         line, col = _line_col(html, idx)
         snippet = _extract_snippet(html, idx, len(marker))
-
-        matched_span: Optional[_SpanContext] = None
-        for span in spans:
-            if span.start <= idx < span.end:
-                matched_span = span
-                break
+        matched_span = _find_span_for_offset(spans, span_starts, idx)
 
         if matched_span is not None:
             ctx = matched_span.context
