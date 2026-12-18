@@ -17,6 +17,7 @@ from .models import (
     Severity,
     XSSFinding,
 )
+from .presenter import render_sarif_report, render_xss_findings_terminal
 from .remediation import get_critical_chars_for_context, get_remediation
 from .sast_scanner import analyze_html_snippet, scan_path_for_xss, scan_source_code
 
@@ -37,6 +38,8 @@ __all__ = [
     "get_critical_chars_for_context",
     "get_remediation",
     "parse_filter_probe_response",
+    "render_sarif_report",
+    "render_xss_findings_terminal",
     "scan_path_for_xss",
     "scan_source_code",
     "scan_url_for_xss_context",
