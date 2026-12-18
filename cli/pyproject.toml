@@ -17,7 +17,7 @@ dependencies = [
 wired-recon = "recon:main"
 
 [tool.setuptools]
-packages = ["core", "modules", "wordlists"]
+packages = ["core", "modules", "modules.xss", "wordlists"]
 py-modules = ["recon"]
 
 [tool.setuptools.package-data]

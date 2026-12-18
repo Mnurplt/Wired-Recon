@@ -13,7 +13,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Iterable, Optional
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from core import (
     ReconConfig,
@@ -26,7 +26,17 @@ from core import (
 )
 from core.help import ManualAction, VERSION
 from core.report import render_html_report, render_markdown_report
-from modules import run_dir_scan, run_port_scan, run_subdomain_scan, run_vhost_scan
+from modules import (
+    XSSFinding,
+    render_sarif_report,
+    render_xss_findings_terminal,
+    run_dir_scan,
+    run_port_scan,
+    run_subdomain_scan,
+    run_vhost_scan,
+    scan_path_for_xss,
+    scan_url_for_xss_context,
+)
 
 
 MAX_CONCURRENCY = 1000
@@ -221,6 +231,8 @@ def _infer_report_format(output_path: Path, explicit_format: Optional[str]) -> s
         return "html"
     if suffix in {".md", ".markdown"}:
         return "markdown"
+    if suffix == ".sarif":
+        return "sarif"
     return "json"
 
 
@@ -375,16 +387,55 @@ def build_cli_parser() -> argparse.ArgumentParser:
         help="Custom wordlist path for virtual host enumeration",
     )
 
+    # XSS Context & Remediation Options
+    xss_group = parser.add_argument_group("XSS Context & Remediation Analysis")
+    xss_group.add_argument(
+        "--xss-url",
+        type=str,
+        help="Run DAST XSS context & filter probe scan on a target URL (e.g. 'https://site/search?q=1')",
+    )
+    xss_group.add_argument(
+        "--xss-params",
+        type=str,
+        help="Comma-separated extra parameter names to test with --xss-url (e.g. 'q,search,next')",
+    )
+    xss_group.add_argument(
+        "--xss-method",
+        choices=("GET", "POST"),
+        default="GET",
+        help="HTTP method for --xss-url DAST scan (default: GET)",
+    )
+    xss_group.add_argument(
+        "--xss-data",
+        type=str,
+        help="URL-encoded POST form data for --xss-url (e.g. 'name=test&bio=hello')",
+    )
+    xss_group.add_argument(
+        "--xss-no-probe",
+        action="store_true",
+        help="Skip second-stage character filter probing in --xss-url (canary reflection only)",
+    )
+    xss_group.add_argument(
+        "--xss-code",
+        type=str,
+        help="Run SAST XSS context & DOM sink analysis on a source file or directory",
+    )
+    xss_group.add_argument(
+        "--xss-lang",
+        type=str,
+        help="Prioritize remediation code examples for a language/framework (python, javascript, php, react)",
+    )
+
     # Output
     out_group = parser.add_argument_group("Output & Reporting")
     out_group.add_argument(
         "-o", "--output",
         type=str,
-        help="Path to save scan results (JSON by default; .html and .md infer their format)",
+        help="Path to save scan results (JSON by default; .html, .md, and .sarif infer their format)",
     )
     out_group.add_argument(
         "--format",
-        choices=("json", "html", "markdown"),
+        choices=("json", "html", "markdown", "sarif"),
         help="Output format (defaults to JSON or is inferred from the output extension)",
     )
 
@@ -413,24 +464,34 @@ async def main_async() -> None:
     if args.format and not args.output:
         log_warn("--format was specified without --output/-o; no report file will be written.")
 
-    if args.target is None:
-        try:
-            args.target = console.input(
-                "[bold #8ab6d3]Target domain or IP (authorized only):[/] "
-            ).strip()
-        except EOFError:
-            parser.error(
-                "Target input is unavailable; pass --target in non-interactive runs."
-            )
-    if not args.target:
-        parser.error("Target cannot be empty.")
+    xss_requested = bool(args.xss_url or args.xss_code)
+    recon_requested = bool(args.all or args.ports is not None or args.subdomains or args.dirs or args.vhosts)
+    xss_only_mode = xss_requested and not recon_requested and args.target is None
 
-    # Validate and parse target (extract host, scheme, optional port, and explicitness)
-    try:
-        target, scheme, http_port, explicit_http_target = parse_target_details(args.target)
-    except ValueError as exc:
-        log_error(str(exc))
-        sys.exit(1)
+    if not xss_only_mode:
+        if args.target is None:
+            try:
+                args.target = console.input(
+                    "[bold #8ab6d3]Target domain or IP (authorized only):[/] "
+                ).strip()
+            except EOFError:
+                parser.error(
+                    "Target input is unavailable; pass --target in non-interactive runs."
+                )
+        if not args.target:
+            parser.error("Target cannot be empty.")
+
+        # Validate and parse target (extract host, scheme, optional port, and explicitness)
+        try:
+            target, scheme, http_port, explicit_http_target = parse_target_details(args.target)
+        except ValueError as exc:
+            log_error(str(exc))
+            sys.exit(1)
+    else:
+        target = args.xss_url or args.xss_code or ""
+        scheme = "http"
+        http_port = None
+        explicit_http_target = False
 
     config = ReconConfig(
         target=target,
@@ -449,10 +510,13 @@ async def main_async() -> None:
     )
 
     # Determine which modes to run
-    should_scan_ports = args.ports is not None or args.all or not (args.subdomains or args.dirs or args.vhosts)
-    should_scan_subs = args.subdomains or args.all
-    should_scan_dirs = args.dirs or args.all
-    should_scan_vhosts = args.vhosts or args.all
+    should_scan_ports = (
+        not xss_only_mode
+        and (args.ports is not None or args.all or not (args.subdomains or args.dirs or args.vhosts))
+    )
+    should_scan_subs = (not xss_only_mode) and (args.subdomains or args.all)
+    should_scan_dirs = (not xss_only_mode) and (args.dirs or args.all)
+    should_scan_vhosts = (not xss_only_mode) and (args.vhosts or args.all)
 
     # Custom wordlist overrides (per-module overrides take precedence over --wordlist fallback)
     wordlist_modes = [
@@ -514,6 +578,10 @@ async def main_async() -> None:
         active_modes.append("Directory Fuzzing")
     if should_scan_vhosts:
         active_modes.append("VHost Enumeration")
+    if args.xss_url:
+        active_modes.append("XSS Context DAST")
+    if args.xss_code:
+        active_modes.append("XSS Context SAST")
 
     log_info(f"Active Scan Modules: [bold #75c1c9]{', '.join(active_modes)}[/bold #75c1c9]")
 
@@ -555,6 +623,40 @@ async def main_async() -> None:
         vhost_result = await run_vhost_scan(config)
         scan_results["vhosts"] = [asdict(r) for r in vhost_result]
 
+    xss_findings: list[XSSFinding] = []
+    if args.xss_url:
+        extra_params = [p.strip() for p in args.xss_params.split(",") if p.strip()] if args.xss_params else None
+        post_dict = dict(parse_qsl(args.xss_data, keep_blank_values=True)) if args.xss_data else None
+        log_info(f"Running XSS Context DAST scan on: [bold #d6dbe2]{args.xss_url}[/bold #d6dbe2]")
+        dast_findings = await scan_url_for_xss_context(
+            url=args.xss_url,
+            config=config,
+            params=extra_params,
+            method=args.xss_method,
+            post_data=post_dict,
+            probe_filters=not args.xss_no_probe,
+            language_hint=args.xss_lang,
+        )
+        xss_findings.extend(dast_findings)
+
+    if args.xss_code:
+        code_path = Path(args.xss_code)
+        log_info(f"Running XSS Context SAST scan on: [bold #d6dbe2]{code_path}[/bold #d6dbe2]")
+        try:
+            sast_findings = scan_path_for_xss(code_path)
+            if args.xss_lang:
+                from modules.xss.remediation import get_remediation
+                for finding in sast_findings:
+                    finding.remediation = get_remediation(finding.context, language=args.xss_lang)
+            xss_findings.extend(sast_findings)
+        except FileNotFoundError as exc:
+            log_error(str(exc))
+            sys.exit(1)
+
+    if xss_requested:
+        render_xss_findings_terminal(xss_findings)
+        scan_results["xss_findings"] = [f.to_dict() for f in xss_findings]
+
     # Export already-collected results locally in the selected format.
     if args.output:
         out_path = Path(args.output)
@@ -564,6 +666,8 @@ async def main_async() -> None:
                 report = render_html_report(scan_results)
             elif output_format == "markdown":
                 report = render_markdown_report(scan_results)
+            elif output_format == "sarif":
+                report = render_sarif_report(xss_findings, tool_version=VERSION)
             else:
                 report = json.dumps(scan_results, indent=2, ensure_ascii=False)
             out_path.write_text(report, encoding="utf-8")
