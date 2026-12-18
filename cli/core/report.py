@@ -5,6 +5,8 @@ from typing import Any, Dict, List
 
 
 _RESULT_KEYS = ("ports", "subdomains", "directories", "vhosts")
+_OPTIONAL_RESULT_KEYS = ("xss_findings",)
+_ALL_RESULT_KEYS = _RESULT_KEYS + _OPTIONAL_RESULT_KEYS
 
 
 def _display(value: Any) -> str:
@@ -27,7 +29,7 @@ def render_html_report(results: Dict[str, Any]) -> str:
     metadata = [
         (key, value)
         for key, value in results.items()
-        if key not in _RESULT_KEYS
+        if key not in _ALL_RESULT_KEYS
     ]
     sections = [
         "<!doctype html>",
@@ -48,7 +50,8 @@ def render_html_report(results: Dict[str, Any]) -> str:
             )
         sections.append("</dl>")
 
-    for key in _RESULT_KEYS:
+    keys_to_render = list(_RESULT_KEYS) + [k for k in _OPTIONAL_RESULT_KEYS if k in results]
+    for key in keys_to_render:
         rows = _result_rows(results, key)
         sections.append(f"<h2>{html.escape(key.replace('_', ' ').title())}</h2>")
         if not rows:
@@ -87,14 +90,15 @@ def render_markdown_report(results: Dict[str, Any]) -> str:
     metadata = [
         (key, value)
         for key, value in results.items()
-        if key not in _RESULT_KEYS
+        if key not in _ALL_RESULT_KEYS
     ]
     if metadata:
         lines.extend(["## Summary", ""])
         lines.extend(f"- **{_markdown_cell(key)}:** {_markdown_cell(value)}" for key, value in metadata)
         lines.append("")
 
-    for key in _RESULT_KEYS:
+    keys_to_render = list(_RESULT_KEYS) + [k for k in _OPTIONAL_RESULT_KEYS if k in results]
+    for key in keys_to_render:
         rows = _result_rows(results, key)
         lines.extend([f"## {key.replace('_', ' ').title()}", ""])
         if not rows:
