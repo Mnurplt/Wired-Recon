@@ -1,6 +1,6 @@
 # XSS Context Analyzer — Demo Fixtures
 
-This folder contains intentionally vulnerable educational fixtures (`profile.html` and `app.js`) for testing Wired Recon's SAST XSS context detection and deterministic OWASP remediation engine offline.
+This folder contains intentionally vulnerable educational fixtures (`profile.jinja2` and `app.js`) for testing Wired Recon's SAST XSS context detection and deterministic OWASP remediation engine offline.
 
 ## Quick Demo
 

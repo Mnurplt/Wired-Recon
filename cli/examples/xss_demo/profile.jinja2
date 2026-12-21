@@ -1,0 +1,29 @@
+<!-- Intentionally vulnerable educational template fixture for Wired Recon XSS SAST demo -->
+<!doctype html>
+<html lang="en">
+<head>
+  <title>{{ page_title }}</title>
+</head>
+<body>
+  <!-- Safe autoescaped HTML text (NOT flagged) -->
+  <h1>Welcome, {{ display_name }}</h1>
+
+  <!-- 1. Raw HTML body output (HTML_TEXT) -->
+  <div class="bio">{{ user_bio | safe }}</div>
+
+  <!-- 2. URL attribute without scheme validation (HTML_ATTR_URL) -->
+  <a href="{{ next_url }}">Continue</a>
+
+  <!-- 3. Inline event handler (HTML_ATTR_EVENT) -->
+  <button onclick="openProfile('{{ username }}')">Open Profile</button>
+
+  <!-- 4. Unquoted HTML attribute (HTML_ATTR_UNQUOTED) -->
+  <input type="text" value={{ search_query }}>
+
+  <!-- 5. JS single-quoted string interpolation (JS_STRING_SINGLE) -->
+  <script>
+    const currentUser = '{{ username }}';
+    const safeUser = {{ username | tojson }};
+  </script>
+</body>
+</html>
