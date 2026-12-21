@@ -24,8 +24,9 @@ This repository organizes all internship work into clear, verifiable categories:
 - **Subdomains:** DNS wordlist resolution with wildcard filtering and passive Certificate Transparency lookups through crt.sh when subdomain mode runs.
 - **Directories:** HTTP requests for wordlist paths and configured file extensions.
 - **Virtual hosts:** HTTP `Host` header requests compared with a baseline response.
+- **XSS context detection & deterministic remediation:** hybrid DAST (`--xss-url` canary reflection + character filter probing + CSP/`nosniff` header analysis) and SAST (`--xss-code` context-aware template & DOM sink scanning) with OWASP-aligned fix recommendations. See [`docs/xss-context-engine/architecture.md`](docs/xss-context-engine/architecture.md).
 - **Concurrency and timeout controls:** asynchronous semaphores and configurable request timeouts.
-- **Reports:** JSON, HTML, and Markdown output from results already collected by the selected scans. HTML and Markdown are rendered locally and make no additional network requests.
+- **Reports:** JSON, HTML, Markdown, and SARIF v2.1.0 output from results already collected by the selected scans. HTML, Markdown, and SARIF are rendered locally and make no additional network requests.
 
 The directory and virtual-host modules are active HTTP scans. `--all` runs all four scan modules. With no scan mode selected, the CLI runs the default `top20` TCP port check.
 
