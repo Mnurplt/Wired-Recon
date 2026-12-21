@@ -13,15 +13,22 @@ PORT SPECIFICATION
 
 OUTPUT
   -o / --output writes results collected by the selected scan modules.
-  The format defaults to JSON, or is inferred from .html, .md, or .markdown.
-  --format can explicitly select json, html, or markdown. HTML and Markdown
-  exports are rendered locally from collected results.
+  The format defaults to JSON, or is inferred from .html, .md, .markdown, or .sarif.
+  --format can explicitly select json, html, markdown, or sarif. HTML, Markdown,
+  and SARIF exports are rendered locally from collected results.
+
+XSS CONTEXT & REMEDIATION
+  --xss-code PATH runs offline SAST template and DOM XSS sink analysis.
+  --xss-url URL runs authorized DAST canary reflection and character filter probing.
+  Use --xss-lang (python, javascript, php, react) to prioritize fix code examples.
 
 EXAMPLES
   wired-recon --help
   wired-recon --man
   wired-recon -t example.com --ports 80,443 -o report.json
   wired-recon -t example.com --dirs --recursive --depth 2 --extract-links -o report.md
+  wired-recon --no-banner --xss-code ./examples/xss_demo --xss-lang python -o xss.sarif
+  wired-recon --no-banner --xss-url "https://target.local/search?q=1" --xss-params "next,lang"
 
 AUTHORIZED USE
   Run active scans only against systems you own or are explicitly authorized
